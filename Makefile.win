@@ -1,0 +1,72 @@
+# Makefile.win — NMake build for ads.cp313-win_amd64.pyd
+# Usage: nmake /f Makefile.win [clean]
+
+PYTHON_DIR = C:\users\administrator\appdata\local\programs\python\python313
+ACE_DIR    = F:\php_advantage\acesdk
+
+PYTHON_INC = $(PYTHON_DIR)\Include
+PYTHON_LIB = $(PYTHON_DIR)\libs\python313.lib
+ACE_INC    = $(ACE_DIR)
+ACE_LIB    = $(ACE_DIR)\ace64.lib
+
+OUTDIR = bin
+OBJDIR = obj
+
+TARGET = $(OUTDIR)\ads.cp313-win_amd64.pyd
+
+SRCS = \
+    src\ads_module.c    \
+    src\ads_connection.c \
+    src\ads_statement.c  \
+    src\ads_table.c      \
+    src\ads_misc.c
+
+OBJS = \
+    $(OBJDIR)\ads_module.obj    \
+    $(OBJDIR)\ads_connection.obj \
+    $(OBJDIR)\ads_statement.obj  \
+    $(OBJDIR)\ads_table.obj      \
+    $(OBJDIR)\ads_misc.obj
+
+CC   = cl.exe
+LINK = link.exe
+
+CFLAGS = /nologo /W3 /O2 /MD \
+         /DWIN32 /Dx64 /DCOMPILE_DL_ADS \
+         /I"$(PYTHON_INC)" \
+         /I"$(ACE_INC)"
+
+LDFLAGS = /nologo /DLL /MANIFEST:NO \
+          /SUBSYSTEM:WINDOWS \
+          $(PYTHON_LIB) \
+          $(ACE_LIB)
+
+all: $(OUTDIR) $(OBJDIR) $(TARGET)
+
+$(OUTDIR):
+	if not exist $(OUTDIR) mkdir $(OUTDIR)
+
+$(OBJDIR):
+	if not exist $(OBJDIR) mkdir $(OBJDIR)
+
+$(TARGET): $(OBJS)
+	$(LINK) $(LDFLAGS) /OUT:$(TARGET) $(OBJS)
+
+$(OBJDIR)\ads_module.obj: src\ads_module.c src\ads.h
+	$(CC) $(CFLAGS) /Fo$(OBJDIR)\ads_module.obj /c src\ads_module.c
+
+$(OBJDIR)\ads_connection.obj: src\ads_connection.c src\ads.h
+	$(CC) $(CFLAGS) /Fo$(OBJDIR)\ads_connection.obj /c src\ads_connection.c
+
+$(OBJDIR)\ads_statement.obj: src\ads_statement.c src\ads.h
+	$(CC) $(CFLAGS) /Fo$(OBJDIR)\ads_statement.obj /c src\ads_statement.c
+
+$(OBJDIR)\ads_table.obj: src\ads_table.c src\ads.h
+	$(CC) $(CFLAGS) /Fo$(OBJDIR)\ads_table.obj /c src\ads_table.c
+
+$(OBJDIR)\ads_misc.obj: src\ads_misc.c src\ads.h
+	$(CC) $(CFLAGS) /Fo$(OBJDIR)\ads_misc.obj /c src\ads_misc.c
+
+clean:
+	if exist $(OBJDIR) rmdir /s /q $(OBJDIR)
+	if exist $(OUTDIR) rmdir /s /q $(OUTDIR)

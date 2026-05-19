@@ -1,0 +1,16 @@
+# Build artifacts
+bin/
+obj/
+
+# Test runtime directory — copy PYD + ACE DLLs here manually after building
+test_env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# IDE / tooling
+.claude/
+.vscode/
