@@ -19,14 +19,16 @@ SRCS = \
     src\ads_connection.c \
     src\ads_statement.c  \
     src\ads_table.c      \
-    src\ads_misc.c
+    src\ads_misc.c       \
+    src\ads_prepared.c
 
 OBJS = \
     $(OBJDIR)\ads_module.obj    \
     $(OBJDIR)\ads_connection.obj \
     $(OBJDIR)\ads_statement.obj  \
     $(OBJDIR)\ads_table.obj      \
-    $(OBJDIR)\ads_misc.obj
+    $(OBJDIR)\ads_misc.obj       \
+    $(OBJDIR)\ads_prepared.obj
 
 CC   = cl.exe
 LINK = link.exe
@@ -66,6 +68,9 @@ $(OBJDIR)\ads_table.obj: src\ads_table.c src\ads.h
 
 $(OBJDIR)\ads_misc.obj: src\ads_misc.c src\ads.h
 	$(CC) $(CFLAGS) /Fo$(OBJDIR)\ads_misc.obj /c src\ads_misc.c
+
+$(OBJDIR)\ads_prepared.obj: src\ads_prepared.c src\ads.h
+	$(CC) $(CFLAGS) /Fo$(OBJDIR)\ads_prepared.obj /c src\ads_prepared.c
 
 clean:
 	if exist $(OBJDIR) rmdir /s /q $(OBJDIR)

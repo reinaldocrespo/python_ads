@@ -5,6 +5,9 @@ obj/
 # Test runtime directory — copy PYD + ACE DLLs here manually after building
 test_env/
 
+# Local connection overrides for examples (contain real credentials)
+examples/config_local.py
+
 # Python cache
 __pycache__/
 *.py[cod]

@@ -91,12 +91,69 @@ PyObject *ads_field_to_pyobject(ADSHANDLE hCursor, const char *fieldName)
             Py_RETURN_NONE;
         }
 
+        case ADS_MEMO:
+        case ADS_NMEMO: {
+            /* AdsGetFieldLength returns the schema pointer width, not content size.
+             * Use AdsGetMemoLength to get the actual memo content length. */
+            UNSIGNED32 ulMemoLen = 0;
+            UNSIGNED32 ulBufSize;
+            char      *buf;
+            PyObject  *result;
+
+            AdsGetMemoLength(hCursor, (UNSIGNED8 *)fieldName, &ulMemoLen);
+            ulBufSize = (ulMemoLen > 0) ? ulMemoLen + 4 : 65536;
+
+            buf = (char *)PyMem_Malloc(ulBufSize);
+            if (!buf)
+                return PyErr_NoMemory();
+
+            ulRet = AdsGetString(hCursor, (UNSIGNED8 *)fieldName,
+                                 (UNSIGNED8 *)buf, &ulBufSize, ADS_TRIM);
+            if (ulRet == AE_SUCCESS) {
+                result = PyUnicode_DecodeUTF8(buf, (Py_ssize_t)ulBufSize, "replace");
+            } else {
+                result = Py_None;
+                Py_INCREF(result);
+            }
+            PyMem_Free(buf);
+            return result;
+        }
+
+        case ADS_BINARY:
+        case ADS_IMAGE: {
+            /* Binary fields: read raw bytes via AdsGetBinary. */
+            UNSIGNED32 ulBinLen = 0;
+            UNSIGNED32 ulBufSize;
+            char      *buf;
+            PyObject  *result;
+
+            AdsGetBinaryLength(hCursor, (UNSIGNED8 *)fieldName, &ulBinLen);
+            if (ulBinLen == 0)
+                return PyBytes_FromStringAndSize("", 0);
+
+            ulBufSize = ulBinLen;
+            buf = (char *)PyMem_Malloc(ulBufSize);
+            if (!buf)
+                return PyErr_NoMemory();
+
+            ulRet = AdsGetBinary(hCursor, (UNSIGNED8 *)fieldName,
+                                 0, (UNSIGNED8 *)buf, &ulBufSize);
+            if (ulRet == AE_SUCCESS) {
+                result = PyBytes_FromStringAndSize(buf, (Py_ssize_t)ulBufSize);
+            } else {
+                result = Py_None;
+                Py_INCREF(result);
+            }
+            PyMem_Free(buf);
+            return result;
+        }
+
         default: {
-            /* String, Memo, Date, Timestamp, Time, Varchar, NChar, NMemo, Raw, etc. */
+            /* String, Date, Timestamp, Time, Varchar, NChar, Raw, etc. */
             UNSIGNED32 ulFieldLen = 0;
             UNSIGNED32 ulBufSize;
-            char *buf;
-            PyObject *result;
+            char      *buf;
+            PyObject  *result;
 
             AdsGetFieldLength(hCursor, (UNSIGNED8 *)fieldName, &ulFieldLen);
             ulBufSize = (ulFieldLen > 1) ? ulFieldLen + 4 : 65536;
@@ -192,6 +249,7 @@ PyMODINIT_FUNC PyInit_ads(void)
     if (PyType_Ready(&AdsTableType)       < 0) return NULL;
     if (PyType_Ready(&AdsTransactionType) < 0) return NULL;
     if (PyType_Ready(&AdsDictionaryType)  < 0) return NULL;
+    if (PyType_Ready(&AdsPreparedType)    < 0) return NULL;
 
     m = PyModule_Create(&ads_moduledef);
     if (!m)
@@ -217,6 +275,8 @@ PyMODINIT_FUNC PyInit_ads(void)
     PyModule_AddObject(m, "AdsTransaction", (PyObject *)&AdsTransactionType);
     Py_INCREF(&AdsDictionaryType);
     PyModule_AddObject(m, "AdsDictionary",  (PyObject *)&AdsDictionaryType);
+    Py_INCREF(&AdsPreparedType);
+    PyModule_AddObject(m, "AdsPreparedStatement", (PyObject *)&AdsPreparedType);
 
     /* ACE constants */
     PyModule_AddIntConstant(m, "ADS_LOCAL_SERVER",        ADS_LOCAL_SERVER);
@@ -251,6 +311,7 @@ PyMODINIT_FUNC PyInit_ads(void)
     PyModule_AddIntConstant(m, "ADS_DATE",       ADS_DATE);
     PyModule_AddIntConstant(m, "ADS_STRING",     ADS_STRING);
     PyModule_AddIntConstant(m, "ADS_MEMO",       ADS_MEMO);
+    PyModule_AddIntConstant(m, "ADS_BINARY",     ADS_BINARY);
     PyModule_AddIntConstant(m, "ADS_IMAGE",      ADS_IMAGE);
     PyModule_AddIntConstant(m, "ADS_VARCHAR",    ADS_VARCHAR);
     PyModule_AddIntConstant(m, "ADS_DOUBLE",     ADS_DOUBLE);

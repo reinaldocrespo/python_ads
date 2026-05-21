@@ -29,6 +29,7 @@ extern PyTypeObject AdsStatementType;
 extern PyTypeObject AdsTableType;
 extern PyTypeObject AdsTransactionType;
 extern PyTypeObject AdsDictionaryType;
+extern PyTypeObject AdsPreparedType;
 
 /* -----------------------------------------------------------------------
  * Internal object structs — PyObject_HEAD must be the first member
@@ -64,6 +65,12 @@ typedef struct {
     ADSHANDLE hDict;
     int       owned;   /* 1 = owns handle and must disconnect; 0 = borrowed */
 } AdsDictionaryObject;
+
+typedef struct {
+    PyObject_HEAD
+    ADSHANDLE hStmt;
+    int       closed;
+} AdsPreparedObject;
 
 /* -----------------------------------------------------------------------
  * Shared helpers (defined in ads_module.c)

@@ -25,9 +25,10 @@
         } \
     } while (0)
 
-/* forward declaration */
+/* forward declarations */
 extern PyTypeObject AdsTransactionType;
 extern PyTypeObject AdsStatementType;
+extern PyTypeObject AdsPreparedType;
 
 /* -----------------------------------------------------------------------
  * tp_new / tp_init
@@ -183,6 +184,44 @@ static PyObject *AdsConnection_execute(AdsConnectionObject *self, PyObject *args
 }
 
 /* -----------------------------------------------------------------------
+ * prepare(sql) -> AdsPreparedStatement
+ * --------------------------------------------------------------------- */
+static PyObject *AdsConnection_prepare(AdsConnectionObject *self, PyObject *args)
+{
+    const char        *sql = NULL;
+    ADSHANDLE          hStmt = 0;
+    UNSIGNED32         ulRet;
+    AdsPreparedObject *prep;
+
+    CHECK_CONN(self);
+
+    if (!PyArg_ParseTuple(args, "s", &sql))
+        return NULL;
+
+    ulRet = AdsCreateSQLStatement(self->hConn, &hStmt);
+    if (ulRet != AE_SUCCESS) {
+        ads_set_error(ulRet, "AdsCreateSQLStatement");
+        return NULL;
+    }
+
+    ulRet = AdsPrepareSQL(hStmt, (UNSIGNED8 *)sql);
+    if (ulRet != AE_SUCCESS) {
+        ads_set_error(ulRet, "AdsPrepareSQL");
+        AdsCloseSQLStatement(hStmt);
+        return NULL;
+    }
+
+    prep = (AdsPreparedObject *)AdsPreparedType.tp_alloc(&AdsPreparedType, 0);
+    if (!prep) {
+        AdsCloseSQLStatement(hStmt);
+        return NULL;
+    }
+    prep->hStmt  = hStmt;
+    prep->closed = 0;
+    return (PyObject *)prep;
+}
+
+/* -----------------------------------------------------------------------
  * begin_transaction() -> AdsTransaction
  * --------------------------------------------------------------------- */
 static PyObject *AdsConnection_begin_transaction(AdsConnectionObject *self,
@@ -260,6 +299,7 @@ static PyMethodDef AdsConnection_methods[] = {
     {"close",             (PyCFunction)AdsConnection_close,             METH_NOARGS,  "Disconnect from the server."},
     {"query",             (PyCFunction)AdsConnection_query,             METH_VARARGS, "Execute SQL query, return AdsStatement."},
     {"execute",           (PyCFunction)AdsConnection_execute,           METH_VARARGS, "Execute non-SELECT SQL."},
+    {"prepare",           (PyCFunction)AdsConnection_prepare,           METH_VARARGS, "Prepare SQL statement, return AdsPreparedStatement."},
     {"begin_transaction", (PyCFunction)AdsConnection_begin_transaction, METH_NOARGS,  "Begin a transaction, return AdsTransaction."},
     {"is_alive",          (PyCFunction)AdsConnection_is_alive,          METH_NOARGS,  "Return True if connection is open."},
     {"__enter__",         (PyCFunction)AdsConnection_enter,             METH_NOARGS,  NULL},
