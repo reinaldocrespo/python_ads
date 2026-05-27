@@ -254,7 +254,47 @@ Returned by `AdsConnection.begin_transaction()`.
 
 ---
 
+### `ads.AdsPreparedStatement`
+
+Returned by `AdsConnection.prepare(sql)`. Use parameterised queries whenever values come from user input or application variables — parameters are never interpreted as SQL.
+
+**Parameter syntax:** write `:name` placeholders in the SQL string. The leading `:` is optional when calling bind methods — `"status"` and `":status"` are equivalent.
+
+| Method | Returns | Description |
+|---|---|---|
+| `bind(name, value)` | `None` | Auto-detect Python type (`None`/`bool`/`int`/`float`/`str`/`bytes`) |
+| `bind_string(name, value)` | `None` | String / memo parameter |
+| `bind_int(name, value)` | `None` | Integer parameter |
+| `bind_double(name, value)` | `None` | Float parameter |
+| `bind_bool(name, value)` | `None` | Boolean parameter |
+| `bind_date(name, value)` | `None` | Date string `"CCYYMMDD"` |
+| `bind_timestamp(name, value)` | `None` | Timestamp `"YYYY-MM-DD HH:MM:SS"` |
+| `bind_money(name, value)` | `None` | SIGNED64 scaled integer (e.g. $10.00 = 100000 for 4dp fields) |
+| `bind_binary(name, data, type=ADS_BINARY)` | `None` | `bytes` object for BLOB/IMAGE/RAW fields |
+| `bind_null(name)` | `None` | SQL NULL |
+| `execute()` | `AdsStatement` or `True` | Run; SELECT → `AdsStatement`, DML/DDL → `True` |
+| `param_count()` | `int` | Number of parameters in the statement |
+| `close()` | `None` | Release the statement handle |
+| `__enter__` / `__exit__` | — | Context manager; calls `close()` on exit |
+
+`bind()` type mapping:
+
+| Python type | ACE call |
+|---|---|
+| `None` | `AdsSetNull` |
+| `bool` | `AdsSetLogical` |
+| `int` | `AdsSetLong` |
+| `float` | `AdsSetDouble` |
+| `str` | `AdsSetString` |
+| `bytes` | `AdsSetBinary` (`ADS_BINARY`) |
+
+> After `execute()` on a SELECT, the statement handle transfers to the returned `AdsStatement` and the prepared object is closed. Call `prepare()` again before the next execution.
+
+---
+
 ### `ads.AdsDictionary`
+
+Full CRUD access to the SAP ACE data dictionary. Wraps `AdsDDxxx` functions directly.
 
 ```python
 # Open independently (creates its own connection to the .add file)
@@ -273,9 +313,54 @@ ads.AdsDictionary.from_connection(conn)   # AdsConnection → AdsDictionary
 | Method | Returns | Description |
 |---|---|---|
 | `close()` | `None` | Close (disconnect if owned). |
-| `get_table_property(table, prop)` | `str` | Query a table-level DD property. |
-| `get_database_property(prop)` | `str` | Query a database-level DD property. |
 | `__enter__` / `__exit__` | — | Context manager; calls `close()` on exit. |
+| **Database** | | |
+| `get_database_property(prop)` | `str` | Read a database-level DD property. |
+| `set_database_property(prop, val)` | `None` | Write a database-level DD property. |
+| **Tables** | | |
+| `add_table(alias, path, table_type=ADS_ADT, char_type=ADS_ANSI, index_path='', comment='')` | `None` | Register a table in the dictionary. |
+| `remove_table(alias, delete_files=False)` | `None` | Remove a table from the dictionary. |
+| `get_table_property(table, prop)` | `str` | Read a table DD property. |
+| `set_table_property(table, prop, val)` | `None` | Write a table DD property. |
+| **Fields** | | |
+| `get_field_property(table, field, prop)` | `str` | Read a field DD property. |
+| `set_field_property(table, field, prop, val)` | `None` | Write a field DD property. |
+| **Indexes** | | |
+| `add_index_file(table, index_path, comment='')` | `None` | Associate an index file with a table. |
+| `remove_index_file(table, index_path, delete_file=False)` | `None` | Remove an index file association. |
+| `get_index_property(table, index, prop)` | `str` | Read an index DD property. |
+| `set_index_property(table, index, prop, val)` | `None` | Write an index DD property. |
+| **Users** | | |
+| `create_user(user, password='', group='', desc='')` | `None` | Create a user account. |
+| `delete_user(user)` | `None` | Delete a user account. |
+| `get_user_property(user, prop)` | `str` | Read a user DD property. |
+| `set_user_property(user, prop, val)` | `None` | Write a user DD property. |
+| `add_user_to_group(user, group)` | `None` | Add a user to a group. |
+| `remove_user_from_group(user, group)` | `None` | Remove a user from a group. |
+| `get_user_table_rights(user, table)` | `int` | Return rights bitmask for a user on a table. |
+| `set_user_table_rights(user, table, rights)` | `None` | Set rights (revoke-all then grant). |
+| **Views** | | |
+| `create_view(name, sql, comment='')` | `None` | Create a view. |
+| `drop_view(name)` | `None` | Drop a view. |
+| `get_view_property(view, prop)` | `str` | Read a view DD property. |
+| `set_view_property(view, prop, val)` | `None` | Write a view DD property. |
+| **Stored Procedures** | | |
+| `create_procedure(name, container, procedure, input='', output='', comment='')` | `None` | Register a stored procedure. |
+| `drop_procedure(name)` | `None` | Remove a stored procedure. |
+| `get_proc_property(name, prop)` | `str` | Read a procedure DD property. |
+| `set_proc_property(name, prop, val)` | `None` | Write a procedure DD property. |
+| **Triggers** | | |
+| `create_trigger(name, table, trigger_type, event_types, container_type, container, procedure, priority=1, comment='', options=0)` | `None` | Create a trigger. |
+| `drop_trigger(name)` | `None` | Drop a trigger. |
+| `get_trigger_property(name, prop)` | `str` | Read a trigger DD property. |
+| `set_trigger_property(...)` | — | Raises `AdsError` — not supported by SAP ACE. |
+| **Referential Integrity** | | |
+| `create_ref_integrity(name, fail_table, parent, parent_tag, child, child_tag, update_rule=0, delete_rule=0)` | `None` | Create a RI rule. |
+| `remove_ref_integrity(name)` | `None` | Remove a RI rule. |
+| **Links** | | |
+| `create_link(alias, path, user='', password='')` | `None` | Create a cross-dictionary link. |
+| `drop_link(alias)` | `None` | Drop a link. |
+| `modify_link(alias, path='', user='', password='')` | `None` | Modify a link. |
 
 ---
 
@@ -393,7 +478,66 @@ with ads.AdsConnection(r"\\server\share\mydb.add", ads.ADS_REMOTE_SERVER) as con
         tbl.write_record()
 ```
 
-### Dictionary / data dictionary access
+### Parameterised SELECT
+
+```python
+import ads
+
+with ads.AdsConnection(r"\\server\share\mydb.add", ads.ADS_REMOTE_SERVER,
+                       "admin", "secret") as conn:
+    with conn.prepare(
+        "SELECT id, name, balance FROM customers "
+        "WHERE status = :status AND balance > :minbal ORDER BY balance DESC"
+    ) as prep:
+        prep.bind_string("status", "ACTIVE")
+        prep.bind_double("minbal", 1000.00)
+        stmt = prep.execute()          # returns AdsStatement
+        for row in stmt:
+            print(f"{row['id']:<6}  {row['name'].strip():<30}  {row['balance']:>10.2f}")
+        stmt.close()
+```
+
+### Parameterised INSERT inside a transaction
+
+```python
+import ads
+
+with ads.AdsConnection(r"\\server\share\mydb.add", ads.ADS_REMOTE_SERVER) as conn:
+    products = [
+        ("WIDGET-01", "Alpha Widget", 9.99,  100),
+        ("WIDGET-02", "Beta Widget",  14.99,  50),
+        ("WIDGET-03", "Gamma Widget",  4.99, 200),
+    ]
+    with conn.begin_transaction():          # auto-commits; rolls back on exception
+        for sku, desc, price, stock in products:
+            prep = conn.prepare(
+                "INSERT INTO products (sku, description, price, stock) "
+                "VALUES (:sku, :desc, :price, :stock)"
+            )
+            prep.bind(":sku",   sku)        # str  → AdsSetString
+            prep.bind(":desc",  desc)
+            prep.bind(":price", price)      # float → AdsSetDouble
+            prep.bind(":stock", stock)      # int   → AdsSetLong
+            prep.execute()
+    print(f"{len(products)} products inserted.")
+```
+
+### Auto-bind with None (NULL)
+
+```python
+import ads
+
+with ads.AdsConnection(r"\\server\share\mydb.add", ads.ADS_REMOTE_SERVER) as conn:
+    prep = conn.prepare(
+        "UPDATE customers SET phone = :phone, fax = :fax WHERE id = :id"
+    )
+    prep.bind("phone", "+1-555-0100")   # str  → AdsSetString
+    prep.bind("fax",   None)            # None → AdsSetNull
+    prep.bind("id",    42)              # int  → AdsSetLong
+    prep.execute()
+```
+
+### Data dictionary — read properties
 
 ```python
 import ads
@@ -408,6 +552,40 @@ with ads.AdsConnection(r"\\server\share\mydb.add", ads.ADS_REMOTE_SERVER) as con
     dd = ads.AdsDictionary.from_connection(conn)
     ver = dd.get_database_property(1)              # ADS_DD_VERSION = 1
     print(f"Dictionary version: {ver}")
+```
+
+### Data dictionary — full CRUD example
+
+```python
+import ads
+
+with ads.AdsDictionary.open(r"\\srv\data\mydb.add", ads.ADS_REMOTE_SERVER,
+                             "admin", "secret") as dd:
+
+    # Register an existing table
+    dd.add_table("invoices", r"C:\data\invoices.adt")
+    dd.set_table_property("invoices", 3, "Customer invoice table")  # ADS_DD_TABLE_DESCRIPTION
+
+    # Create a view
+    dd.create_view("open_invoices",
+                   "SELECT id, customer_id, amount FROM invoices WHERE paid = FALSE",
+                   "Unpaid invoices")
+
+    # Register a stored procedure
+    dd.create_procedure("sp_close_invoice", "procs.dll", "CloseInvoice",
+                        "@invoice_id INTEGER", "", "Mark invoice as paid")
+
+    # Create a user and grant read access
+    dd.create_user("reports_user", "rp@ss", "readers", "Read-only reporting account")
+    dd.set_user_table_rights("reports_user", "invoices", 0x0001)   # ADS_READ_RIGHT
+
+    # Referential integrity: invoices.customer_id → customers.id
+    dd.create_ref_integrity("ri_inv_cust", "ri_errors",
+                             "customers", "cust_pk",
+                             "invoices",  "inv_fk")
+
+    # Cross-dictionary link to HR database
+    dd.create_link("hr_db", r"\\hrserver\data\hr.add", "readonly", "hrpass")
 ```
 
 ### Error handling
